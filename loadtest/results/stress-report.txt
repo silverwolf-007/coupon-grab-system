@@ -1,0 +1,23 @@
+﻿
+========================================
+ STRESS TEST REPORT 2026-08-26 20:07:12
+========================================
+[OK] backend HTTP 200
+
+=== R1: 500 threads, stock=200 ===
+R1 activityId=9
+R1 result: redisStock=0 remainStock=0
+
+=== R2: 2000 threads, red packet 1000 ===
+R2 redPacketId=3230046890
+R2 verify: verdict=PASS grabbed=1000 distributed=100000
+
+=== R3: 10000 threads, stock=500 ===
+R3 activityId=10
+R3 result: redisStock=0 remainStock=0 totalStock=500
+
+=== JTL Stats ===
+R1 samples=1000 httpOk=1000 httpFail=0 avgMs=10 maxMs=102
+R2 samples=2000 httpOk=2000 httpFail=0 avgMs=6 maxMs=88
+R3 samples=10000 httpOk=10000 httpFail=0 avgMs=24.2 maxMs=244
+DONE 2026-08-26 20:09:33

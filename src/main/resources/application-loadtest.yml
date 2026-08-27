@@ -1,0 +1,20 @@
+# 压测专用：关闭限流，避免单 IP 50/s 挡住 JMeter
+app:
+  rate-limit:
+    enabled: false
+
+server:
+  tomcat:
+    threads:
+      max: 800
+    accept-count: 2000
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 150
+  data:
+    redis:
+      lettuce:
+        pool:
+          max-active: 128

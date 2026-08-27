@@ -1,0 +1,15 @@
+target/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+
+# 压测原始大文件（摘要 stress-report.txt 可提交）
+loadtest/results/*.jtl
+loadtest/results/*.log
+loadtest/results/r*-create.json
+
+# 本地日志
+*.log

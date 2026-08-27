@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="CouponApplication (loadtest)" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="coupon-grab" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.demo.coupon.CouponApplication" />
+    <option name="ACTIVE_PROFILES" value="loadtest" />
+    <option name="VM_PARAMETERS" value="--enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

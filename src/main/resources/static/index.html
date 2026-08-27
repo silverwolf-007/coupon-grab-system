@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>抢券 / 拼手气红包</title>
+  <style>
+    :root {
+      --primary: #e64545;
+      --primary-dark: #c93434;
+      --coupon: #1677ff;
+      --bg: #f5f5f5;
+      --card: #fff;
+      --text: #222;
+      --muted: #888;
+      --border: #eee;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 1px 6px rgba(0,0,0,.04);
+    }
+    .topbar-inner {
+      max-width: 1100px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; height: 56px; gap: 12px;
+    }
+    .brand { font-size: 17px; font-weight: 700; color: var(--primary); }
+    .tabs { display: flex; gap: 4px; margin-left: 32px; flex: 1; }
+    .tab {
+      padding: 8px 20px; border: none; background: none; cursor: pointer;
+      font-size: 15px; color: var(--muted); border-radius: 8px; transition: .2s;
+    }
+    .tab.active { background: #fff1f0; color: var(--primary); font-weight: 600; }
+    .tab[data-tab="coupon"].active { background: #e6f4ff; color: var(--coupon); }
+
+    .user-box {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13px; position: relative;
+    }
+    .user-label-left { color: var(--muted); white-space: nowrap; font-size: 13px; }
+    .user-logged-right { color: var(--muted); white-space: nowrap; font-size: 13px; margin-left: 4px; }
+    .user-logged-right strong { color: var(--text); }
+    .user-search-wrap { position: relative; flex: 0 0 auto; }
+    .user-search-wrap input {
+      width: 168px; padding: 7px 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px;
+    }
+    .user-search-wrap input:focus { outline: none; border-color: var(--coupon); box-shadow: 0 0 0 2px rgba(22,119,255,.12); }
+    .user-dropdown {
+      display: none; position: absolute; right: 0; top: calc(100% + 4px);
+      width: 240px; max-height: 280px; overflow-y: auto;
+      background: #fff; border: 1px solid #ddd; border-radius: 8px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.12); list-style: none; z-index: 150;
+    }
+    .user-dropdown.open { display: block; }
+    .user-dropdown li {
+      padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #f5f5f5;
+    }
+    .user-dropdown li:hover, .user-dropdown li.active { background: #e6f4ff; color: var(--coupon); }
+    .user-dropdown li.empty { color: #999; cursor: default; font-size: 12px; }
+    .user-dropdown li.empty:hover { background: #fff; color: #999; }
+
+    .main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
+    }
+    .toolbar h2 { font-size: 18px; }
+    .toolbar-btns { display: flex; gap: 8px; }
+    .btn {
+      padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer;
+      font-size: 14px; transition: .15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-coupon { background: var(--coupon); color: #fff; }
+    .btn-coupon:hover { background: #0958d9; }
+    .btn-ghost { background: #fff; border: 1px solid #ddd; color: #333; }
+    .btn-ghost:hover { background: #fafafa; }
+    .btn-sm { padding: 5px 12px; font-size: 13px; }
+    .btn-danger { background: #fff; border: 1px solid #ffa39e; color: #cf1322; }
+
+    .hint-bar {
+      background: #fffbe6; border: 1px solid #ffe58f; border-radius: 8px;
+      padding: 10px 14px; font-size: 13px; color: #874d00; margin-bottom: 16px;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .item-card {
+      background: var(--card); border-radius: var(--radius);
+      border: 1px solid var(--border); overflow: hidden;
+      transition: box-shadow .2s, transform .15s;
+    }
+    .item-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+    .item-card.selected { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(230,69,69,.15); }
+    .item-card.coupon-card.selected { border-color: var(--coupon); box-shadow: 0 0 0 2px rgba(22,119,255,.15); }
+
+    .card-head {
+      padding: 16px 16px 12px;
+      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+      color: #fff;
+    }
+    .coupon-card .card-head {
+      background: linear-gradient(135deg, #4096ff 0%, #1677ff 100%);
+    }
+    .card-head .name { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .card-head .id-tag { font-size: 12px; opacity: .85; }
+
+    .card-body { padding: 14px 16px; }
+    .stat-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: #555; }
+    .stat-row strong { color: var(--text); }
+
+    .user-status {
+      margin: 10px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px;
+    }
+    .user-status.grabbed { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+    .user-status.available { background: #e6f4ff; color: #0958d9; border: 1px solid #91caff; }
+    .user-status.soldout { background: #fafafa; color: #999; border: 1px solid #eee; }
+    .user-status.ended { background: #fff2f0; color: #cf1322; border: 1px solid #ffccc7; }
+
+    .card-actions { display: flex; gap: 8px; padding: 0 16px 14px; flex-wrap: wrap; }
+
+    .empty {
+      text-align: center; padding: 60px 20px; color: var(--muted);
+      background: var(--card); border-radius: var(--radius); border: 1px dashed #ddd;
+    }
+
+    .toast {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+      padding: 10px 20px; border-radius: 8px; font-size: 14px; z-index: 200;
+      box-shadow: 0 4px 12px rgba(0,0,0,.15); display: none;
+    }
+    .toast.ok { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; display: block; }
+    .toast.err { background: #fff2f0; color: #cf1322; border: 1px solid #ffccc7; display: block; }
+
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      display: none; align-items: center; justify-content: center; z-index: 300;
+    }
+    .modal-mask.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 14px; width: 420px; max-width: 92vw;
+      padding: 24px; box-shadow: 0 8px 32px rgba(0,0,0,.18);
+    }
+    .modal h3 { font-size: 17px; margin-bottom: 16px; }
+    .form-row { margin-bottom: 14px; }
+    .form-row label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+    .form-row input, .form-row select {
+      width: 100%; padding: 9px 11px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px;
+    }
+    .form-row .tip { font-size: 11px; color: #999; margin-top: 4px; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+    .detail-drawer {
+      margin-top: 20px; background: var(--card); border-radius: var(--radius);
+      border: 1px solid var(--border); padding: 16px; display: none;
+    }
+    .detail-drawer.open { display: block; }
+    .detail-drawer h3 { font-size: 15px; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px; text-align: left; border-bottom: 1px solid #eee; }
+    th { color: #666; background: #fafafa; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="brand">🧧 抢兑系统</span>
+    <nav class="tabs">
+      <button class="tab" data-tab="rp" onclick="switchTab('rp')">拼手气红包</button>
+      <button class="tab" data-tab="coupon" onclick="switchTab('coupon')">优惠券</button>
+    </nav>
+    <div class="user-box">
+      <span class="user-label-left">当前用户</span>
+      <div class="user-search-wrap">
+        <input id="userSearch" type="text" placeholder="搜索用户 ID" autocomplete="off"
+               onfocus="openUserDropdown()" oninput="onUserSearchInput()" onkeydown="onUserSearchKey(event)" />
+        <ul id="userDropdown" class="user-dropdown"></ul>
+      </div>
+      <span class="user-logged-right">已登录 <strong id="userCurrentLabel">10001</strong></span>
+    </div>
+  </div>
+</header>
+
+<div id="toast" class="toast"></div>
+
+<!-- ========== 拼手气红包 ========== -->
+<main class="main panel active" id="panel-rp">
+  <div class="hint-bar">
+    当前用户 <strong id="rpUserLabel">10001</strong> · 拼手气红包，金额随机，每人每红包限抢 1 次
+  </div>
+  <div class="toolbar">
+    <h2>红包列表</h2>
+    <div class="toolbar-btns">
+      <button class="btn btn-primary" onclick="openModal('modal-rp-create')">+ 创建红包</button>
+      <button class="btn btn-ghost" onclick="loadRedPackets()">刷新</button>
+    </div>
+  </div>
+  <div id="rpGrid" class="card-grid"></div>
+  <div id="rpDetail" class="detail-drawer"></div>
+</main>
+
+<!-- ========== 优惠券 ========== -->
+<main class="main panel" id="panel-coupon">
+  <div class="hint-bar">
+    当前用户 <strong id="cpUserLabel">10001</strong> · 优惠券为固定面额，抢到金额与活动设定相同
+  </div>
+  <div class="toolbar">
+    <h2>优惠券活动</h2>
+    <div class="toolbar-btns">
+      <button class="btn btn-coupon" onclick="openModal('modal-cp-create')">+ 创建活动</button>
+      <button class="btn btn-ghost" onclick="loadCoupons()">刷新</button>
+    </div>
+  </div>
+  <div id="cpGrid" class="card-grid"></div>
+  <div id="cpDetail" class="detail-drawer"></div>
+</main>
+
+<!-- 创建红包弹窗 -->
+<div class="modal-mask" id="modal-rp-create">
+  <div class="modal">
+    <h3>创建拼手气红包</h3>
+    <div class="form-row">
+      <label>红包名称</label>
+      <input id="rpName" value="新春红包" />
+    </div>
+    <div class="form-row">
+      <label>总金额（元）</label>
+      <input id="rpYuan" type="number" value="100" step="0.01" />
+    </div>
+    <div class="form-row">
+      <label>红包个数</label>
+      <input id="rpCount" type="number" value="100" />
+    </div>
+    <div class="form-row">
+      <label>红包 ID（可选）</label>
+      <input id="rpCustomId" type="number" placeholder="留空则自动分配" />
+      <div class="tip">不填 = 数据库自增；也可选随机 ID</div>
+    </div>
+    <div class="form-row">
+      <label>拆分算法</label>
+      <select id="rpAlgorithm">
+        <option value="skewed" selected>偏态（默认，更接近微信手气）</option>
+        <option value="double_avg">二倍均值（较均匀）</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>ID 分配方式</label>
+      <select id="rpIdMode">
+        <option value="auto">自动自增</option>
+        <option value="random">随机 ID</option>
+        <option value="custom">使用上方填写的 ID</option>
+      </select>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-rp-create')">取消</button>
+      <button class="btn btn-primary" onclick="createRedPacket()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 创建优惠券弹窗 -->
+<div class="modal-mask" id="modal-cp-create">
+  <div class="modal">
+    <h3>创建优惠券活动</h3>
+    <div class="form-row">
+      <label>活动名称</label>
+      <input id="cpName" value="满减券活动" />
+    </div>
+    <div class="form-row">
+      <label>库存数量</label>
+      <input id="cpStock" type="number" value="100" />
+    </div>
+    <div class="form-row">
+      <label>券面额（元）</label>
+      <input id="cpAmountYuan" type="number" value="10" step="0.01" />
+      <div class="tip">每人抢到相同金额，如 10 元表示领到一张 10 元优惠券（非随机）</div>
+    </div>
+    <div class="form-row">
+      <label>活动 ID（可选）</label>
+      <input id="cpCustomId" type="number" placeholder="留空则自动分配" />
+    </div>
+    <div class="form-row">
+      <label>ID 分配方式</label>
+      <select id="cpIdMode">
+        <option value="auto">自动自增</option>
+        <option value="random">随机 ID</option>
+        <option value="custom">使用上方填写的 ID</option>
+      </select>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-cp-create')">取消</button>
+      <button class="btn btn-coupon" onclick="createCoupon()">创建</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const LS_USER = "grab_user_id";
+const LS_TAB = "grab_tab";
+const LS_USER_LIST = "grab_user_list";
+const PRESET_USERS = [10001, 10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10010];
+let currentUserId = 10001;
+let knownUsers = [];
+let myRpMap = {};
+let myCpMap = {};
+let rpList = [];
+let cpList = [];
+
+function yuan(fen) {
+  return (Number(fen) / 100).toFixed(2);
+}
+
+function toast(msg, ok) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "toast " + (ok ? "ok" : "err");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = "toast"; }, 3500);
+}
+
+function fmt(dt) {
+  const p = n => String(n).padStart(2, "0");
+  const d = dt instanceof Date ? dt : new Date(dt);
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + "T"
+    + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+async function api(path, method, body) {
+  const headers = { "Content-Type": "application/json", "X-User-Id": String(currentUserId) };
+  const res = await fetch(path, { method: method || "GET", headers, body: body ? JSON.stringify(body) : undefined });
+  return res.json();
+}
+
+function switchTab(tab) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+  document.getElementById("panel-rp").classList.toggle("active", tab === "rp");
+  document.getElementById("panel-coupon").classList.toggle("active", tab === "coupon");
+  localStorage.setItem(LS_TAB, tab);
+  if (tab === "rp") loadRedPackets();
+  else loadCoupons();
+}
+
+function loadKnownUsers() {
+  const extra = JSON.parse(localStorage.getItem(LS_USER_LIST) || "[]");
+  const set = new Set([...PRESET_USERS, ...extra]);
+  knownUsers = [...set].sort((a, b) => a - b);
+}
+
+function saveKnownUser(id) {
+  if (!PRESET_USERS.includes(id)) {
+    const extra = JSON.parse(localStorage.getItem(LS_USER_LIST) || "[]");
+    if (!extra.includes(id)) {
+      extra.push(id);
+      localStorage.setItem(LS_USER_LIST, JSON.stringify(extra));
+    }
+  }
+  loadKnownUsers();
+}
+
+function updateUserDisplay() {
+  document.getElementById("rpUserLabel").textContent = currentUserId;
+  document.getElementById("cpUserLabel").textContent = currentUserId;
+  document.getElementById("userCurrentLabel").textContent = currentUserId;
+  document.getElementById("userSearch").value = String(currentUserId);
+}
+
+function switchToUser(uid) {
+  uid = Number(uid);
+  if (!uid || uid <= 0) return;
+  currentUserId = uid;
+  localStorage.setItem(LS_USER, uid);
+  saveKnownUser(uid);
+  updateUserDisplay();
+  closeUserDropdown();
+  toast("已切换为用户 " + uid, true);
+  refreshCurrentPanel();
+}
+
+function openUserDropdown() {
+  onUserSearchInput();
+}
+
+function closeUserDropdown() {
+  document.getElementById("userDropdown").classList.remove("open");
+}
+
+let userSearchTimer = null;
+
+function onUserSearchInput() {
+  clearTimeout(userSearchTimer);
+  userSearchTimer = setTimeout(filterUsers, 180);
+}
+
+async function filterUsers() {
+  const q = document.getElementById("userSearch").value.trim();
+  const ul = document.getElementById("userDropdown");
+  ul.innerHTML = '<li class="empty">搜索中…</li>';
+  ul.classList.add("open");
+  try {
+    const r = await fetch("/api/users/search?keyword=" + encodeURIComponent(q));
+    const data = await r.json();
+    let list = (data.code === 0 && data.data) ? data.data : [];
+    const extra = JSON.parse(localStorage.getItem(LS_USER_LIST) || "[]");
+    extra.forEach(id => {
+      if (!q || String(id).includes(q)) {
+        if (!list.includes(id)) list.push(id);
+      }
+    });
+    list = [...new Set(list)].sort((a, b) => a - b);
+    if (!list.length) {
+      ul.innerHTML = '<li class="empty">无匹配用户，输入完整 ID 后回车切换</li>';
+    } else {
+      const cap = list.length > 100 ? list.slice(0, 100) : list;
+      const more = list.length > 100 ? `<li class="empty">共 ${list.length} 个，请继续输入缩小范围</li>` : "";
+      ul.innerHTML = cap.map(id =>
+        `<li class="${id === currentUserId ? "active" : ""}" onclick="switchToUser(${id})">用户 ${id}</li>`
+      ).join("") + more;
+    }
+  } catch (e) {
+    ul.innerHTML = '<li class="empty">搜索失败</li>';
+  }
+}
+
+function onUserSearchKey(e) {
+  if (e.key === "Enter") {
+    const q = document.getElementById("userSearch").value.trim();
+    if (/^\d+$/.test(q)) switchToUser(Number(q));
+  } else if (e.key === "Escape") {
+    closeUserDropdown();
+  }
+}
+
+document.addEventListener("click", e => {
+  if (!e.target.closest(".user-box")) closeUserDropdown();
+});
+
+function refreshCurrentPanel() {
+  const tab = localStorage.getItem(LS_TAB) || "rp";
+  if (tab === "coupon") loadCoupons();
+  else loadRedPackets();
+}
+
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+document.querySelectorAll(".modal-mask").forEach(m => {
+  m.addEventListener("click", e => { if (e.target === m) m.classList.remove("open"); });
+});
+
+function buildIdPayload(customIdEl, modeEl) {
+  const mode = modeEl.value;
+  const body = {};
+  if (mode === "custom") {
+    const id = Number(customIdEl.value);
+    if (!id) { throw new Error("请填写 ID"); }
+    body.id = id;
+    body.idMode = "custom";
+  } else if (mode === "random") {
+    body.idMode = "random";
+  }
+  return body;
+}
+
+function rpUserStatus(rp) {
+  const grabbed = myRpMap[rp.id];
+  const remain = rp.remainCount;
+  const now = new Date();
+  const start = new Date(rp.startTime);
+  const end = new Date(rp.endTime);
+  if (now > end) return { cls: "ended", text: "活动已结束" };
+  if (grabbed) return { cls: "grabbed", text: "已抢过 · 获得 " + yuan(grabbed.amount) + " 元" };
+  if (remain <= 0) return { cls: "soldout", text: "红包已抢完（您未参与）" };
+  return { cls: "available", text: "未抢过 · 还可抢" };
+}
+
+function cpUserStatus(a) {
+  const grabbed = myCpMap[a.id];
+  const remain = a.remainStock;
+  const now = new Date();
+  const end = new Date(a.endTime);
+  if (now > end) return { cls: "ended", text: "活动已结束" };
+  if (grabbed) return { cls: "grabbed", text: "已领取 · 面额 " + yuan(grabbed.amount) + " 元" };
+  if (remain <= 0) return { cls: "soldout", text: "已抢完（您未领取）" };
+  return { cls: "available", text: "未领取 · 还可抢" };
+}
+
+function renderRpGrid() {
+  const grid = document.getElementById("rpGrid");
+  if (!rpList.length) {
+    grid.innerHTML = '<div class="empty">暂无红包，点击「创建红包」开始</div>';
+    return;
+  }
+  grid.innerHTML = rpList.map(rp => {
+    const st = rpUserStatus(rp);
+    const grabbed = !!myRpMap[rp.id];
+    const soldOut = rp.remainCount <= 0;
+    const canGrab = st.cls === "available";
+    return `
+      <div class="item-card" id="rp-card-${rp.id}">
+        <div class="card-head">
+          <div class="name">${esc(rp.name)}</div>
+          <div class="id-tag">ID: ${rp.id}</div>
+        </div>
+        <div class="card-body">
+          <div class="stat-row"><span>总金额</span><strong>${yuan(rp.totalAmount)} 元</strong></div>
+          <div class="stat-row"><span>剩余</span><strong>${rp.remainCount} / ${rp.totalCount} 个</strong></div>
+          <div class="user-status ${st.cls}">${st.text}</div>
+        </div>
+        <div class="card-actions">
+          ${canGrab ? `<button class="btn btn-primary btn-sm" onclick="grabRp(${rp.id})">抢红包</button>` : ""}
+          ${grabbed ? `<button class="btn btn-ghost btn-sm" disabled>已抢过</button>` : ""}
+          ${!canGrab && !grabbed && soldOut ? `<button class="btn btn-ghost btn-sm" disabled>已抢完</button>` : ""}
+          <button class="btn btn-ghost btn-sm" onclick="showRpDetail(${rp.id})">领取明细</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteRp(${rp.id})">删除</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function renderCpGrid() {
+  const grid = document.getElementById("cpGrid");
+  if (!cpList.length) {
+    grid.innerHTML = '<div class="empty">暂无活动，点击「创建活动」开始</div>';
+    return;
+  }
+  grid.innerHTML = cpList.map(a => {
+    const st = cpUserStatus(a);
+    const grabbed = !!myCpMap[a.id];
+    const soldOut = a.remainStock <= 0;
+    const canGrab = st.cls === "available";
+    return `
+      <div class="item-card coupon-card" id="cp-card-${a.id}">
+        <div class="card-head">
+          <div class="name">${esc(a.name)}</div>
+          <div class="id-tag">ID: ${a.id}</div>
+        </div>
+        <div class="card-body">
+          <div class="stat-row"><span>券面额（每人相同）</span><strong>${yuan(a.amount)} 元</strong></div>
+          <div class="stat-row"><span>剩余库存</span><strong>${a.remainStock} / ${a.totalStock}</strong></div>
+          <div class="user-status ${st.cls}">${st.text}</div>
+        </div>
+        <div class="card-actions">
+          ${canGrab ? `<button class="btn btn-coupon btn-sm" onclick="grabCp(${a.id})">抢券</button>` : ""}
+          ${grabbed ? `<button class="btn btn-ghost btn-sm" disabled>已领取</button>` : ""}
+          ${!canGrab && !grabbed && soldOut ? `<button class="btn btn-ghost btn-sm" disabled>已抢完</button>` : ""}
+          <button class="btn btn-ghost btn-sm" onclick="showCpDetail(${a.id})">领取明细</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteCp(${a.id})">删除</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+async function loadRedPackets() {
+  const [listR, myR] = await Promise.all([
+    api("/api/red-packets"),
+    api("/api/red-packets/users/" + currentUserId + "/records")
+  ]);
+  if (listR.code !== 0) { toast(listR.message, false); return; }
+  rpList = listR.data || [];
+  myRpMap = {};
+  (myR.data || []).forEach(r => { myRpMap[r.redPacketId] = r; });
+  renderRpGrid();
+}
+
+async function loadCoupons() {
+  const [listR, myR] = await Promise.all([
+    api("/api/activities"),
+    api("/api/users/" + currentUserId + "/coupons")
+  ]);
+  if (listR.code !== 0) { toast(listR.message, false); return; }
+  cpList = listR.data || [];
+  myCpMap = {};
+  (myR.data || []).forEach(c => { myCpMap[c.activityId] = c; });
+  renderCpGrid();
+}
+
+async function createRedPacket() {
+  try {
+    const now = new Date();
+    const idPart = buildIdPayload(document.getElementById("rpCustomId"), document.getElementById("rpIdMode"));
+    const body = {
+      name: document.getElementById("rpName").value || "红包",
+      totalAmount: Math.round(Number(document.getElementById("rpYuan").value) * 100),
+      totalCount: Number(document.getElementById("rpCount").value),
+      algorithm: document.getElementById("rpAlgorithm").value,
+      startTime: fmt(new Date(now.getTime() - 60000)),
+      endTime: fmt(new Date(now.getTime() + 7 * 86400000)),
+      ...idPart
+    };
+    const r = await api("/api/red-packets", "POST", body);
+    if (r.code !== 0) { toast(r.message, false); return; }
+    closeModal("modal-rp-create");
+    toast("创建成功 · 红包 ID=" + r.data.id, true);
+    await loadRedPackets();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function createCoupon() {
+  try {
+    const now = new Date();
+    const idPart = buildIdPayload(document.getElementById("cpCustomId"), document.getElementById("cpIdMode"));
+    const body = {
+      name: document.getElementById("cpName").value || "优惠券",
+      totalStock: Number(document.getElementById("cpStock").value),
+      amount: Math.round(Number(document.getElementById("cpAmountYuan").value) * 100),
+      limitPerUser: 1,
+      startTime: fmt(new Date(now.getTime() - 60000)),
+      endTime: fmt(new Date(now.getTime() + 7 * 86400000)),
+      expireAt: fmt(new Date(now.getTime() + 30 * 86400000)),
+      ...idPart
+    };
+    const r = await api("/api/activities", "POST", body);
+    if (r.code !== 0) { toast(r.message, false); return; }
+    closeModal("modal-cp-create");
+    toast("创建成功 · 活动 ID=" + r.data.id, true);
+    await loadCoupons();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function grabRp(id) {
+  const r = await api("/api/red-packets/" + id + "/grab", "POST", { userId: currentUserId });
+  if (r.code !== 0) { toast(r.message, false); await loadRedPackets(); return; }
+  const hint = r.data.persistMode === "ASYNC_MQ" ? "（记录异步写入中）" : "";
+  toast("恭喜！抢到 " + yuan(r.data.amount) + " 元" + hint, true);
+  if (r.data.persistMode === "ASYNC_MQ") await new Promise(res => setTimeout(res, 400));
+  await loadRedPackets();
+}
+
+async function grabCp(id) {
+  const r = await api("/api/activities/" + id + "/grab", "POST", { userId: currentUserId });
+  if (r.code !== 0) { toast(r.message, false); await loadCoupons(); return; }
+  const hint = r.data.persistMode === "ASYNC_MQ" ? "（记录异步写入中）" : "";
+  toast("抢券成功 · 面额 " + yuan(r.data.amount) + " 元" + hint, true);
+  if (r.data.persistMode === "ASYNC_MQ") await new Promise(res => setTimeout(res, 400));
+  await loadCoupons();
+}
+
+async function deleteRp(id) {
+  if (!confirm("确定删除红包 #" + id + "？将清除领取记录")) return;
+  const r = await api("/api/red-packets/" + id, "DELETE");
+  toast(r.code === 0 ? "已删除" : r.message, r.code === 0);
+  document.getElementById("rpDetail").classList.remove("open");
+  await loadRedPackets();
+}
+
+async function deleteCp(id) {
+  if (!confirm("确定删除活动 #" + id + "？")) return;
+  const r = await api("/api/activities/" + id, "DELETE");
+  toast(r.code === 0 ? "已删除" : r.message, r.code === 0);
+  document.getElementById("cpDetail").classList.remove("open");
+  await loadCoupons();
+}
+
+async function showRpDetail(id) {
+  const r = await api("/api/red-packets/" + id + "/records");
+  const drawer = document.getElementById("rpDetail");
+  if (r.code !== 0) { toast(r.message, false); return; }
+  const rows = (r.data || []).map(x =>
+    `<tr${x.userId === currentUserId ? ' style="background:#fff7e6"' : ""}>
+      <td>${x.userId}${x.userId === currentUserId ? " ← 当前" : ""}</td>
+      <td><strong>${yuan(x.amount)}</strong> 元</td>
+      <td>${x.grabbedAt || "-"}</td>
+    </tr>`).join("") || "<tr><td colspan='3'>暂无领取</td></tr>";
+  drawer.innerHTML = `<h3>红包 #${id} 领取明细（共 ${(r.data||[]).length} 人）</h3>
+    <table><thead><tr><th>用户 ID</th><th>金额</th><th>时间</th></tr></thead><tbody>${rows}</tbody></table>`;
+  drawer.classList.add("open");
+  document.getElementById("rp-card-" + id)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function showCpDetail(id) {
+  const r = await api("/api/activities/" + id + "/records");
+  const drawer = document.getElementById("cpDetail");
+  if (r.code !== 0) { toast(r.message, false); return; }
+  const rows = (r.data || []).map(x =>
+    `<tr${x.userId === currentUserId ? ' style="background:#e6f4ff"' : ""}>
+      <td>${x.userId}${x.userId === currentUserId ? " ← 当前" : ""}</td>
+      <td><strong>${yuan(x.amount)}</strong> 元</td>
+      <td>${x.status || "-"}</td>
+      <td>${x.grabbedAt || "-"}</td>
+    </tr>`).join("") || "<tr><td colspan='4'>暂无领取</td></tr>";
+  drawer.innerHTML = `<h3>活动 #${id} 领取明细（共 ${(r.data||[]).length} 人）</h3>
+    <table><thead><tr><th>用户 ID</th><th>券面额</th><th>状态</th><th>时间</th></tr></thead><tbody>${rows}</tbody></table>`;
+  drawer.classList.add("open");
+  document.getElementById("cp-card-" + id)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+(function init() {
+  loadKnownUsers();
+  const saved = localStorage.getItem(LS_USER);
+  if (saved) currentUserId = Number(saved);
+  saveKnownUser(currentUserId);
+  updateUserDisplay();
+  const tab = localStorage.getItem(LS_TAB) || "rp";
+  switchTab(tab);
+})();
+</script>
+</body>
+</html>
